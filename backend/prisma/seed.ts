@@ -50,7 +50,11 @@ function loadTestAccounts(): readonly TestAccount[] {
   return [];
 }
 
-// The file's role field is "test" — map it to the app's CUSTOMER role.
+// Map the file's role field ("customer"/"agent") to the app's roles.
+function roleFor(account: TestAccount): "CUSTOMER" | "AGENT" {
+  return account.role?.toLowerCase() === "agent" ? "AGENT" : "CUSTOMER";
+}
+
 async function ensureTestUsers(): Promise<void> {
   const accounts = loadTestAccounts();
   for (const account of accounts) {
@@ -62,7 +66,7 @@ async function ensureTestUsers(): Promise<void> {
       create: {
         email: account.email,
         name: "Syntera Test",
-        role: "CUSTOMER",
+        role: roleFor(account),
         passwordHash,
       },
     });
