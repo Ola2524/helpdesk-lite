@@ -1,6 +1,7 @@
 // Demo data for local development. Does nothing when the database already has users.
+import { readFileSync } from "node:fs";
 import "dotenv/config";
-import { PrismaClient, type TicketStatus } from "@prisma/client";
+import { PrismaClient, type TicketPriority, type TicketStatus } from "@prisma/client";
 import { hashPassword } from "../src/password.js";
 
 const DEMO_PASSWORD = "helpdesk-demo";
@@ -20,16 +21,69 @@ const subjects = [
   "Billing address cannot be edited",
 ];
 const statuses: TicketStatus[] = ["OPEN", "OPEN", "PENDING", "CLOSED"];
+const priorities: TicketPriority[] = ["LOW", "NORMAL", "HIGH", "NORMAL"];
 
 const prisma = new PrismaClient();
 
+interface TestAccount {
+  readonly email: string;
+  readonly password: string;
+  readonly role: string;
+}
+
+// Test accounts live in the repo root (.syntera/test-accounts.json), not in committed code.
+function loadTestAccounts(): readonly TestAccount[] {
+  const candidates = [
+    new URL("../../.syntera/test-accounts.json", import.meta.url),
+    new URL("../../../.syntera/test-accounts.json", import.meta.url),
+    new URL(`file://${process.cwd()}/../.syntera/test-accounts.json`),
+  ];
+  for (const candidate of candidates) {
+    try {
+      const raw = readFileSync(candidate, "utf8");
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed as readonly TestAccount[];
+    } catch {
+      // try the next candidate path
+    }
+  }
+  return [];
+}
+
+// Map the file's role field ("customer"/"agent") to the app's roles.
+function roleFor(account: TestAccount): "CUSTOMER" | "AGENT" {
+  return account.role?.toLowerCase() === "agent" ? "AGENT" : "CUSTOMER";
+}
+
+async function ensureTestUsers(): Promise<void> {
+  const accounts = loadTestAccounts();
+  for (const account of accounts) {
+    if (!account.email || !account.password) continue;
+    const passwordHash = await hashPassword(account.password);
+    await prisma.user.upsert({
+      where: { email: account.email },
+      update: { passwordHash },
+      create: {
+        email: account.email,
+        name: "Syntera Test",
+        role: roleFor(account),
+        passwordHash,
+      },
+    });
+  }
+}
+
 async function main() {
   if (process.env.NODE_ENV === "production") throw new Error("The demo seed must not run in production");
-  if ((await prisma.user.count()) > 0) return;
+  // Test accounts are upserted even when users already exist, so the seeded
+  // test account is always present regardless of prior demo seeding.
+  const isEmpty = (await prisma.user.count()) === 0;
+  await ensureTestUsers();
+  if (!isEmpty) return;
 
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const agent = await prisma.user.create({
-    data: { email: "agent@example.com", name: "Avery Agent", role: "AGENT", passwordHash },
+    data: { email: "avery@example.com", name: "Avery Agent", role: "AGENT", passwordHash },
   });
   const casey = await prisma.user.create({
     data: { email: "casey@example.com", name: "Casey Customer", passwordHash },
@@ -47,6 +101,7 @@ async function main() {
         subject,
         body: `${subject}. This started yesterday, can you help?`,
         status: statuses[i % statuses.length],
+        priority: priorities[i % priorities.length],
         requesterId: i % 3 === 0 ? robin.id : casey.id,
         createdAt,
         comments:

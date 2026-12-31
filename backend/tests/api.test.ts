@@ -46,7 +46,7 @@ describe("tickets", () => {
     db.ticket.create.mockResolvedValue({ id: 1 });
     const res = await request(app).post("/api/tickets").set("Cookie", cookie).send({ subject: " Help ", body: "Broken" });
     expect(res.status).toBe(201);
-    expect(db.ticket.create).toHaveBeenCalledWith({ data: { subject: "Help", body: "Broken", requesterId: 2 } });
+    expect(db.ticket.create).toHaveBeenCalledWith({ data: { subject: "Help", body: "Broken", priority: "NORMAL", requesterId: 2 } });
   });
 
   it("does not let a customer change the status", async () => {
@@ -54,5 +54,30 @@ describe("tickets", () => {
     const res = await request(app).patch("/api/tickets/1").set("Cookie", cookie).send({ status: "CLOSED" });
     expect(res.status).toBe(403);
     expect(db.ticket.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("ticket list filtering", () => {
+  it("counts only the filtered tickets", async () => {
+    db.user.findUnique.mockResolvedValue(customer);
+    db.ticket.findMany.mockResolvedValue([]);
+    db.ticket.count.mockResolvedValue(3);
+    const res = await request(app).get("/api/tickets?status=OPEN").set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBe(3);
+    expect(db.ticket.count).toHaveBeenCalledWith({ where: { requesterId: 2, status: "OPEN" } });
+  });
+
+  it("searches subjects case-insensitively", async () => {
+    db.user.findUnique.mockResolvedValue(customer);
+    db.ticket.findMany.mockResolvedValue([]);
+    db.ticket.count.mockResolvedValue(0);
+    const res = await request(app).get("/api/tickets?q=invoice").set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    expect(db.ticket.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ subject: { contains: "invoice", mode: "insensitive" } }),
+      }),
+    );
   });
 });

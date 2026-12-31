@@ -18,6 +18,12 @@ enum TicketStatus {
   CLOSED
 }
 
+enum TicketPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
 model User {
   id           Int       @id @default(autoincrement())
   email        String    @unique
@@ -34,6 +40,7 @@ model Ticket {
   subject     String
   body        String
   status      TicketStatus @default(OPEN)
+  priority    TicketPriority @default(NORMAL)
   requesterId Int
   requester   User         @relation(fields: [requesterId], references: [id], onDelete: Cascade)
   comments    Comment[]
@@ -42,6 +49,7 @@ model Ticket {
 
   @@index([requesterId])
   @@index([status])
+  @@index([priority])
 }
 
 model Comment {

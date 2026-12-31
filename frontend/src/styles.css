@@ -29,6 +29,9 @@ label { display: grid; gap: 4px; margin-bottom: 12px; }
 .badge { padding: 2px 10px; border-radius: 99px; font-size: 0.85rem; background: #e6eaee; }
 .badge.open { background: #d8f0e9; }
 .badge.pending { background: #fdecc8; }
+.badge.priority-low { background: #e6eaee; }
+.badge.priority-normal { background: #d8f0e9; }
+.badge.priority-high { background: #f6d5d3; }
 .error { color: #a3231f; }
 .login { max-width: 380px; padding-top: 12vh; }
 .center { text-align: center; padding: 20vh 0; }

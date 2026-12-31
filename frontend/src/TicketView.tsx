@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, type Status, type TicketDetail, type User } from "./api";
+import { api, type Priority, type Status, type TicketDetail, type User } from "./api";
 
 export function TicketView({ id, user, onBack }: { id: number; user: User; onBack: () => void }) {
   const [ticket, setTicket] = useState<TicketDetail | null>(null);
@@ -52,6 +52,19 @@ export function TicketView({ id, user, onBack }: { id: number; user: User; onBac
               </select>
             ) : (
               <span className={`badge ${ticket.status.toLowerCase()}`}>{ticket.status.toLowerCase()}</span>
+            )}
+            {user.role === "AGENT" ? (
+              <select
+                aria-label="Ticket priority"
+                value={ticket.priority}
+                onChange={(e) => void run(() => api.setPriority(id, e.target.value as Priority))}
+              >
+                <option value="LOW">Low</option>
+                <option value="NORMAL">Normal</option>
+                <option value="HIGH">High</option>
+              </select>
+            ) : (
+              <span className={`badge priority-${ticket.priority.toLowerCase()}`}>{ticket.priority.toLowerCase()}</span>
             )}
           </div>
           <div className="card">

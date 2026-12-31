@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, type TicketPage } from "./api";
+import { api, type Priority, type TicketPage } from "./api";
 
 export function TicketList({ onOpen }: { onOpen: (id: number) => void }) {
-  const [filter, setFilter] = useState({ status: "", q: "", page: 1 });
+  const [filter, setFilter] = useState({ status: "", priority: "", q: "", page: 1 });
   const [data, setData] = useState<TicketPage | null>(null);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
@@ -26,7 +26,11 @@ export function TicketList({ onOpen }: { onOpen: (id: number) => void }) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     try {
-      const ticket = await api.createTicket(String(form.get("subject")), String(form.get("body")));
+      const ticket = await api.createTicket(
+        String(form.get("subject")),
+        String(form.get("body")),
+        "NORMAL",
+      );
       onOpen(ticket.id);
     } catch (cause) {
       setError((cause as Error).message);
@@ -51,6 +55,14 @@ export function TicketList({ onOpen }: { onOpen: (id: number) => void }) {
             Description
             <textarea name="body" required rows={4} maxLength={5000} />
           </label>
+          <label>
+            Priority
+            <select name="priority" aria-label="Priority" defaultValue="NORMAL">
+              <option value="LOW">Low</option>
+              <option value="NORMAL">Normal</option>
+              <option value="HIGH">High</option>
+            </select>
+          </label>
           <button>Create ticket</button>
         </form>
       )}
@@ -72,6 +84,16 @@ export function TicketList({ onOpen }: { onOpen: (id: number) => void }) {
           <option value="PENDING">Pending</option>
           <option value="CLOSED">Closed</option>
         </select>
+        <select
+          aria-label="Priority"
+          value={filter.priority}
+          onChange={(e) => setFilter({ ...filter, priority: e.target.value, page: 1 })}
+        >
+          <option value="">All priorities</option>
+          <option value="LOW">Low</option>
+          <option value="NORMAL">Normal</option>
+          <option value="HIGH">High</option>
+        </select>
       </div>
       {error && <p role="alert" className="error">{error}</p>}
       {data && data.items.length === 0 && <p>No tickets found.</p>}
@@ -86,6 +108,7 @@ export function TicketList({ onOpen }: { onOpen: (id: number) => void }) {
                 </small>
               </span>
               <span className={`badge ${ticket.status.toLowerCase()}`}>{ticket.status.toLowerCase()}</span>
+                <span className={`badge priority-${ticket.priority.toLowerCase()}`}>{ticket.priority.toLowerCase()}</span>
             </button>
           </li>
         ))}

@@ -1,4 +1,4 @@
-import { Prisma, TicketStatus } from "@prisma/client";
+import { Prisma, TicketPriority, TicketStatus } from "@prisma/client";
 import { Router } from "express";
 import { prisma } from "./db.js";
 import { requireAgent, requireUser, type SessionUser } from "./session.js";
@@ -10,6 +10,10 @@ ticketRoutes.use(requireUser);
 
 function isStatus(value: unknown): value is TicketStatus {
   return typeof value === "string" && Object.hasOwn(TicketStatus, value);
+}
+
+function isPriority(value: unknown): value is TicketPriority {
+  return typeof value === "string" && Object.hasOwn(TicketPriority, value);
 }
 
 function text(value: unknown, max: number): string {
@@ -30,7 +34,8 @@ ticketRoutes.get("/", async (req, res) => {
   const visible: Prisma.TicketWhereInput = user.role === "AGENT" ? {} : { requesterId: user.id };
   const where: Prisma.TicketWhereInput = { ...visible };
   if (isStatus(req.query.status)) where.status = req.query.status;
-  if (q) where.subject = { contains: q };
+  if (isPriority(req.query.priority)) where.priority = req.query.priority;
+  if (q) where.subject = { contains: q, mode: "insensitive" };
 
   const [items, total] = await Promise.all([
     prisma.ticket.findMany({
@@ -40,7 +45,7 @@ ticketRoutes.get("/", async (req, res) => {
       take: PAGE_SIZE,
       include: { requester: { select: { name: true } } },
     }),
-    prisma.ticket.count({ where: visible }),
+    prisma.ticket.count({ where }),
   ]);
   res.json({ items, total, page, pageSize: PAGE_SIZE });
 });
@@ -53,7 +58,8 @@ ticketRoutes.post("/", async (req, res) => {
     res.status(400).json({ error: "Subject and description are required" });
     return;
   }
-  const ticket = await prisma.ticket.create({ data: { subject, body, requesterId: user.id } });
+  const priority = isPriority(req.body?.priority) ? req.body.priority : "NORMAL";
+    const ticket = await prisma.ticket.create({ data: { subject, body, priority, requesterId: user.id } });
   res.status(201).json(ticket);
 });
 
@@ -77,15 +83,18 @@ ticketRoutes.get("/:id", async (req, res) => {
 
 ticketRoutes.patch("/:id", requireAgent, async (req, res) => {
   const id = parseId(req.params.id);
-  if (!isStatus(req.body?.status)) {
-    res.status(400).json({ error: "Status must be OPEN, PENDING or CLOSED" });
+  const data: Prisma.TicketUpdateInput = {};
+  if (isStatus(req.body?.status)) data.status = req.body.status;
+  if (isPriority(req.body?.priority)) data.priority = req.body.priority;
+  if (!data.status && !data.priority) {
+    res.status(400).json({ error: "Provide a status or priority" });
     return;
   }
   if (!id || !(await prisma.ticket.findUnique({ where: { id }, select: { id: true } }))) {
     res.status(404).json({ error: "Ticket not found" });
     return;
   }
-  res.json(await prisma.ticket.update({ where: { id }, data: { status: req.body.status } }));
+  res.json(await prisma.ticket.update({ where: { id }, data }));
 });
 
 ticketRoutes.post("/:id/comments", async (req, res) => {

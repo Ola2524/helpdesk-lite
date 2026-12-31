@@ -1,4 +1,5 @@
 export type Status = "OPEN" | "PENDING" | "CLOSED";
+export type Priority = "LOW" | "NORMAL" | "HIGH";
 
 export interface User {
   id: number;
@@ -12,6 +13,7 @@ export interface Ticket {
   subject: string;
   body: string;
   status: Status;
+  priority: Priority;
   createdAt: string;
   requester: { name: string };
 }
@@ -49,10 +51,12 @@ export const api = {
   me: () => call<User>("/auth/me"),
   login: (email: string, password: string) => call<User>("/auth/login", "POST", { email, password }),
   logout: () => call<void>("/auth/logout", "POST"),
-  tickets: (filter: { status: string; q: string; page: number }) =>
+  tickets: (filter: { status: string; priority: string; q: string; page: number }) =>
     call<TicketPage>(`/tickets?${new URLSearchParams({ ...filter, page: String(filter.page) })}`),
   ticket: (id: number) => call<TicketDetail>(`/tickets/${id}`),
-  createTicket: (subject: string, body: string) => call<Ticket>("/tickets", "POST", { subject, body }),
+  createTicket: (subject: string, body: string, priority: Priority) =>
+    call<Ticket>("/tickets", "POST", { subject, body, priority }),
   setStatus: (id: number, status: Status) => call<Ticket>(`/tickets/${id}`, "PATCH", { status }),
+  setPriority: (id: number, priority: Priority) => call<Ticket>(`/tickets/${id}`, "PATCH", { priority }),
   reply: (id: number, body: string) => call<Comment>(`/tickets/${id}/comments`, "POST", { body }),
 };
