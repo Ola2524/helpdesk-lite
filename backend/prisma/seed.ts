@@ -1,7 +1,7 @@
 // Demo data for local development. Does nothing when the database already has users.
 import { readFileSync } from "node:fs";
 import "dotenv/config";
-import { PrismaClient, type TicketStatus } from "@prisma/client";
+import { PrismaClient, type TicketPriority, type TicketStatus } from "@prisma/client";
 import { hashPassword } from "../src/password.js";
 
 const DEMO_PASSWORD = "helpdesk-demo";
@@ -21,6 +21,7 @@ const subjects = [
   "Billing address cannot be edited",
 ];
 const statuses: TicketStatus[] = ["OPEN", "OPEN", "PENDING", "CLOSED"];
+const priorities: TicketPriority[] = ["LOW", "NORMAL", "HIGH", "NORMAL"];
 
 const prisma = new PrismaClient();
 
@@ -95,6 +96,7 @@ async function main() {
         subject,
         body: `${subject}. This started yesterday, can you help?`,
         status: statuses[i % statuses.length],
+        priority: priorities[i % priorities.length],
         requesterId: i % 3 === 0 ? robin.id : casey.id,
         createdAt,
         comments:
