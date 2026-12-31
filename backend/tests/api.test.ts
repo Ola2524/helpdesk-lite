@@ -46,7 +46,7 @@ describe("tickets", () => {
     db.ticket.create.mockResolvedValue({ id: 1 });
     const res = await request(app).post("/api/tickets").set("Cookie", cookie).send({ subject: " Help ", body: "Broken" });
     expect(res.status).toBe(201);
-    expect(db.ticket.create).toHaveBeenCalledWith({ data: { subject: "Help", body: "Broken", requesterId: 2 } });
+    expect(db.ticket.create).toHaveBeenCalledWith({ data: { subject: "Help", body: "Broken", priority: "NORMAL", requesterId: 2 } });
   });
 
   it("does not let a customer change the status", async () => {

@@ -77,12 +77,13 @@ async function main() {
   if (process.env.NODE_ENV === "production") throw new Error("The demo seed must not run in production");
   // Test accounts are upserted even when users already exist, so the seeded
   // test account is always present regardless of prior demo seeding.
+  const isEmpty = (await prisma.user.count()) === 0;
   await ensureTestUsers();
-  if ((await prisma.user.count()) > 0) return;
+  if (!isEmpty) return;
 
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const agent = await prisma.user.create({
-    data: { email: "agent@example.com", name: "Avery Agent", role: "AGENT", passwordHash },
+    data: { email: "avery@example.com", name: "Avery Agent", role: "AGENT", passwordHash },
   });
   const casey = await prisma.user.create({
     data: { email: "casey@example.com", name: "Casey Customer", passwordHash },
