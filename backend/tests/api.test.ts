@@ -56,3 +56,28 @@ describe("tickets", () => {
     expect(db.ticket.update).not.toHaveBeenCalled();
   });
 });
+
+describe("ticket list filtering", () => {
+  it("counts only the filtered tickets", async () => {
+    db.user.findUnique.mockResolvedValue(customer);
+    db.ticket.findMany.mockResolvedValue([]);
+    db.ticket.count.mockResolvedValue(3);
+    const res = await request(app).get("/api/tickets?status=OPEN").set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBe(3);
+    expect(db.ticket.count).toHaveBeenCalledWith({ where: { requesterId: 2, status: "OPEN" } });
+  });
+
+  it("searches subjects case-insensitively", async () => {
+    db.user.findUnique.mockResolvedValue(customer);
+    db.ticket.findMany.mockResolvedValue([]);
+    db.ticket.count.mockResolvedValue(0);
+    const res = await request(app).get("/api/tickets?q=invoice").set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    expect(db.ticket.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ subject: { contains: "invoice", mode: "insensitive" } }),
+      }),
+    );
+  });
+});

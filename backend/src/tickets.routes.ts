@@ -30,7 +30,7 @@ ticketRoutes.get("/", async (req, res) => {
   const visible: Prisma.TicketWhereInput = user.role === "AGENT" ? {} : { requesterId: user.id };
   const where: Prisma.TicketWhereInput = { ...visible };
   if (isStatus(req.query.status)) where.status = req.query.status;
-  if (q) where.subject = { contains: q };
+  if (q) where.subject = { contains: q, mode: "insensitive" };
 
   const [items, total] = await Promise.all([
     prisma.ticket.findMany({
@@ -40,7 +40,7 @@ ticketRoutes.get("/", async (req, res) => {
       take: PAGE_SIZE,
       include: { requester: { select: { name: true } } },
     }),
-    prisma.ticket.count({ where: visible }),
+    prisma.ticket.count({ where }),
   ]);
   res.json({ items, total, page, pageSize: PAGE_SIZE });
 });
